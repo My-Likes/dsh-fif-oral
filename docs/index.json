@@ -20,9 +20,9 @@
         "zh": "自动完成 FiF 口语 AI 任务：听力按平台接口里的标准答案填涂提交，朗读用 TTS（edge-tts 或 MiniMax 克隆音色）合成后注入浏览器麦克风逐句提交。"
       },
       "author": "PiggyWu",
-      "homepage": "https://github.com/Piggywu981/dsh-fif-oral#readme",
+      "homepage": "https://github.com/My-Likes/dsh-fif-oral#readme",
       "repository": {
-        "url": "https://github.com/Piggywu981/dsh-fif-oral"
+        "url": "https://github.com/My-Likes/dsh-fif-oral"
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzBiMjc0MCIvPgogIDxwYXRoIGQ9Ik0yMCAyMmExMCAxMCAwIDAgMSAxMC0xMGg0YTEwIDEwIDAgMCAxIDEwIDEwdjEwYTEyIDEyIDAgMCAxLTI0IDB6IiBmaWxsPSIjNGRhM2ZmIi8+CiAgPHJlY3QgeD0iMzAiIHk9IjMwIiB3aWR0aD0iNCIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiMwYjI3NDAiLz4KICA8cGF0aCBkPSJNMjQgNDJhOCA4IDAgMCAwIDE2IDAiIHN0cm9rZT0iIzllZDBmZiIgc3Ryb2tlLXdpZHRoPSIzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSI0OSIgY3k9IjE4IiByPSI1IiBmaWxsPSIjZmZiODRkIi8+CiAgPHBhdGggZD0iTTQ3IDE4aDRNNDkgMTZ2NCIgc3Ryb2tlPSIjMGIyNzQwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPg==",
       "versions": [
@@ -43,7 +43,7 @@
           "publishTimestamp": 1794970155,
           "source": {
             "type": "git",
-            "url": "https://github.com/Piggywu981/dsh-fif-oral",
+            "url": "https://github.com/My-Likes/dsh-fif-oral",
             "commit": "8b3e89c5746bcf298c500106c2f8ffd7b44b5173"
           },
           "engines": {

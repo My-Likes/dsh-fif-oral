@@ -37,7 +37,7 @@ DeepSeek Harness 插件：自动完成 **FiF 口语训练系统**（fifedu.com�
 需要 Node 20+ 和 Chrome / Edge（二选一）。
 
 ```powershell
-git clone https://github.com/Piggywu981/dsh-fif-oral
+git clone https://github.com/My-Likes/dsh-fif-oral
 cd dsh-fif-oral
 npm install --omit=dev
 
@@ -219,7 +219,7 @@ dsh plugin --profile desktop add file:D:\path\to\dsh-fif-oral-1.1.0.tgz
 
 # C. 从 npm / git（公开发行）
 dsh plugin --profile desktop add dsh-fif-oral
-dsh plugin --profile desktop add github:PiggyWu981/dsh-fif-oral
+dsh plugin --profile desktop add github:My-Likes/dsh-fif-oral
 ```
 
 ### 发布到 npm
