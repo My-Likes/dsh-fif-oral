@@ -31,8 +31,8 @@
           "publishTimestamp": 1797694576,
           "source": {
             "type": "git",
-            "url": "https://github.com/Piggywu981/dsh-fif-oral",
-            "commit": "PENDING"
+            "url": "https://github.com/My-Likes/dsh-fif-oral",
+            "commit": "5dc3535348d8a65a3207ef9ad7614b2cb194b388"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.1"
