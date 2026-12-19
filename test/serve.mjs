@@ -1,8 +1,9 @@
 // 常驻调试服务：在后台持有一个 headful 浏览器，通过本地 HTTP 交互式驱动。
 // 这是给开发/联调用的（DSH 插件里同一套 lib 直接以工具形式暴露）。
 // 用法：node test/serve.mjs   默认 http://127.0.0.1:8901
-import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
+import { createDevServer } from './dev-http.mjs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createLog, describeError } from '../lib/log.js'
 import { createBrowserHost, LOGIN_URL, H5_URL } from '../lib/browser.js'
 import { resolveConfig } from '../lib/config.js'
@@ -13,12 +14,10 @@ import { createReadingSolver } from '../lib/reading.js'
 import { createListeningSolver } from '../lib/listening.js'
 import { createRunner } from '../lib/runner.js'
 
-const require = createRequire(import.meta.url)
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
-const pluginRoot = root.replace(/[\\/]+$/, '')
+const pluginRoot = fileURLToPath(new URL('..', import.meta.url))
 const config = resolveConfig(
   {
-    browser: { channel: 'msedge', headless: false, profileDir: process.env.FIF_PROFILE_DIR || `${pluginRoot}/data/profile` },
+    browser: { channel: 'auto', headless: false, profileDir: process.env.FIF_PROFILE_DIR || join(pluginRoot, 'data', 'profile') },
     tts: {
       engine: process.env.FIF_TTS_ENGINE || 'edge',
       voice: process.env.FIF_TTS_VOICE || 'en-US-AriaNeural',
@@ -37,30 +36,21 @@ const reading = createReadingSolver({ browser, ui, tts, logger: log })
 const listening = createListeningSolver({ browser, ui, tts, logger: log, config })
 const runner = createRunner({ fif, reading, listening, tts, log, config, browser })
 
-function json(res, code, body) {
-  const text = JSON.stringify(body, null, 1)
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' })
-  res.end(text)
-}
-
-async function readBody(req) {
-  const chunks = []
-  for await (const c of req) chunks.push(c)
-  if (!chunks.length) return {}
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } catch {
-    return {}
-  }
-}
-
 const routes = {
   async '/status'() {
     const out = { browser: browser.isAlive(), auth: null, user: null, runner: runner.status(), log: log.tail(30) }
     if (browser.isAlive()) {
       const auth = await browser.readAuth().catch((err) => ({ token: '', error: describeError(err) }))
       out.auth = { hasToken: Boolean(auth.token), source: auth.source, error: auth.error }
-      if (auth.token) out.user = await fif.userInfo().catch((err) => ({ error: describeError(err) }))
+      if (auth.token) {
+        try {
+          const user = await fif.userInfo()
+          out.user = { userId: user.userId, name: user.realName || user.userName }
+        } catch (err) {
+          out.auth.error = describeError(err)
+        }
+      }
+      out.auth.ok = Boolean(out.user)
     }
     return out
   },
@@ -68,7 +58,7 @@ const routes = {
     const ctx = await browser.ensureContext()
     const p = await ctx.newPage()
     await p.goto(page === 'h5' ? H5_URL : LOGIN_URL, { waitUntil: 'domcontentloaded', timeout: 90_000 })
-    return { ok: true, pages: ctx.pages().map((x) => x.url().slice(0, 140)) }
+    return { ok: true, pages: ctx.pages().map((x) => x.url().split(/[?#]/)[0].slice(0, 140)) }
   },
   async '/enter'() {
     const ctx = await browser.ensureContext()
@@ -169,11 +159,15 @@ const routes = {
     }
   },
   async '/solve'({ taskId, unitId, levelId, voice, segments }) {
+    if ([taskId, unitId, levelId].some(id => id == null || !String(id).trim())) {
+      throw new Error('必须指定 taskId、unitId 和 levelId')
+    }
     const { user, tasks } = await fif.taskList(1, 1)
-    const task = tasks.find((t) => String(t.id) === String(taskId) || String(t.taskId) === String(taskId)) || tasks[0]
-    if (!task) throw new Error('没有可用的任务')
+    const task = tasks.find((t) => String(t.id) === String(taskId) || String(t.taskId) === String(taskId))
+    if (!task) throw new Error('未找到指定任务')
     const { units } = await fif.taskDetail(task.id)
-    const unit = units.find((u) => String(u.unitid || u.unitId || u.id) === String(unitId)) || units[0]
+    const unit = units.find((u) => String(u.unitid || u.unitId || u.id) === String(unitId))
+    if (!unit) throw new Error('未找到指定单元')
     const info = await fif.unitInfo(unit.unitid || unit.unitId || unit.id, task.taskId || task.id)
     const level = (info.levelList || []).find((l) => String(l.levelId) === String(levelId))
     if (!level) throw new Error(`单元里没有关卡 ${levelId}`)
@@ -199,8 +193,8 @@ const routes = {
     return {
       pages: ctx.pages().map((p, i) => ({
         i,
-        url: p.url().slice(0, 160),
-        frames: p.frames().map((f) => f.url().slice(0, 160)),
+        url: p.url().split(/[?#]/)[0].slice(0, 160),
+        frames: p.frames().map((f) => f.url().split(/[?#]/)[0].slice(0, 160)),
       })),
     }
   },
@@ -249,24 +243,14 @@ const routes = {
     return { out }
   },
   async '/close'() {
-    await browser.close()
+    runner.stop()
+    await browser.close(runner.wait())
     return { ok: true }
   },
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://127.0.0.1')
-  const handler = routes[url.pathname]
-  if (!handler) return json(res, 404, { error: 'no route', routes: Object.keys(routes) })
-  try {
-    const body = req.method === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams)
-    const result = await handler(body)
-    return json(res, 200, result)
-  } catch (err) {
-    log.error(`${url.pathname} 失败：${describeError(err)}`)
-    return json(res, 500, { error: describeError(err) })
-  }
-})
+if (process.env.FIF_DEV_ALLOW_EVAL !== '1') delete routes['/eval']
+const server = createDevServer(routes, log)
 
 server.listen(8901, '127.0.0.1', () => {
   log.info('fif-oral dev server on http://127.0.0.1:8901')

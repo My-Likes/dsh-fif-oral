@@ -60,7 +60,7 @@ async function main() {
   ]) {
     try {
       const res = await browser.request(page, url, opts)
-      console.log(`接口 ${name}: HTTP ${res.status()} ->`, JSON.stringify(res.body).slice(0, 300))
+      console.log(`接口 ${name}: HTTP ${res.status} ->`, JSON.stringify(res.body).slice(0, 300))
     } catch (err) {
       console.log(`接口 ${name} 失败:`, String(err?.message || err).slice(0, 300))
     }

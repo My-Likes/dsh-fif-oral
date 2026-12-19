@@ -33,7 +33,10 @@ export function apply(ctx, rawConfig) {
 
   registerTools({ ctx, config, log, browser, fif, ui, tts, reading, listening, runner })
 
-  ctx.effect(() => () => browser.close().catch(() => {}), 'fif-oral.browser')
+  ctx.effect(() => () => {
+    runner.stop()
+    return browser.dispose()
+  }, 'fif-oral.browser')
 
   ctx.logger?.info?.('fif-oral: 已加载（profile=%s, voice=%s）', config.profileDir, config.voice)
 }

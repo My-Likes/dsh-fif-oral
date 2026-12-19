@@ -41,8 +41,8 @@ git clone https://github.com/My-Likes/dsh-fif-oral
 cd dsh-fif-oral
 npm install --omit=dev
 
-# 默认装进 <DSH_HOME>\profiles\desktop；用别的 profile 加 -ProfileRoot
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -ProfileRoot "$env:USERPROFILE\.dsh\profiles\web"
+# 默认使用 <DSH_HOME>\profiles\desktop。使用 web 时先执行 $env:DSH_PROFILE = 'web'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 # 卸载
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Uninstall
@@ -57,12 +57,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Unins
 `install.ps1` 做的事：
 
 1. 在 `<DSH_HOME>\profiles\<name>\node_modules\dsh-fif-oral` 建 junction 指向本仓库；
-2. 在 profile 的 `cordis.patch.yml` 末尾写入带标记的插件条目和启停开关（幂等，重复执行不会叠加）；
+2. 在 profile 的 `cordis.patch.yml` 写入标记块。重装保留自定义配置和启停状态，自动合并 1.1.0 遗留的重复开关；
 3. 首次修改前备份成 `cordis.patch.yml.bak-fif-oral`。
 
 ### 启停
 
-插件是手工挂载的（junction + patch），**不会出现在 DSH 的插件管理列表里**，这是正常的。日常启停用开关脚本，**热生效，不用重启 DSH**：
+插件是手工挂载的（junction + patch），**不会出现在 DSH 的插件管理列表里**，这是正常的。日常启停用开关脚本。profile 启用 `patchReload=live` 时可热生效，否则请重启 DSH：
 
 ```powershell
 node scripts/toggle.mjs off   # 停用：fif_* 工具消失，浏览器随之关闭
@@ -70,14 +70,14 @@ node scripts/toggle.mjs on    # 启用：fif_* 工具回来，配置原样保留
 node scripts/toggle.mjs       # 查看状态
 ```
 
-非 `web` profile 或自定义 `DSH_HOME` 时用环境变量 `DSH_PROFILE`、`DSH_HOME` 指定。
+**升级提示**  安装、卸载和开关现在都默认使用 `desktop`。原先用 `web` 的用户请在运行命令前设置 `$env:DSH_PROFILE = 'web'`。自定义 DSH 主目录用 `DSH_HOME`。如安装时用 `-ProfileRoot` 指定了完整路径，卸载时也传入同一路径，开关可用 `node scripts/toggle.mjs off "D:\path\to\profile"`。完整路径优先于环境变量。
 
 ## 使用
 
 ```
 fif_open            # 弹出浏览器，手动登录一次（cookie 存进 dataDir/profile）
 fif_enter           # 登录后点一次「FiF口语训练系统」入口，把 token 写进 localStorage
-fif_status          # 确认 hasToken=true
+fif_status          # 确认 auth.ok=true，表示用户接口验证成功
 fif_tasks           # 列出进行中的 AI 任务
 fif_task {taskId}   # 看单元/关卡/题型/当前分数
 fif_run             # 后台跑听力（朗读关卡跳过）
@@ -86,6 +86,8 @@ fif_close           # 关浏览器，释放 profile 锁
 ```
 
 `fif_run` 的 `mode`：`listening`（默认）只做听力；`reading` 只做朗读；`all` 两类都做。`taskId` 省略则跑所有进行中任务。
+
+`fif_status` 中的 `auth.hasToken` 仅表示本地存有令牌。若 `auth.ok` 为 false，请查看 `auth.error`，检查网络或重新登录。后台进度中的 `done`、`failed` 和 `skipped` 分别统计完成、失败和跳过的关卡，`results` 只保留最近 40 条。达到目标分或题型不匹配的关卡不占用 `maxLevels`。有失败关卡时最终阶段为 `failed`，主动停止时为 `stopped`。
 
 ### 自定义朗读稿（停顿标记）
 
@@ -105,6 +107,8 @@ node scripts/run-task.mjs my-scripts.json # 另开窗口
 ```
 
 `test/serve.mjs` 与插件共用同一套 lib，可在不重启 DSH 的情况下交互式驱动（`/status` `/enter` `/tasks` `/task` `/level` `/solve` `/probe` `/close` 等）。
+
+调试服务只监听本机，请勿转发到公网。仅 `/status` 和 `/pages` 支持 GET。其余接口需 POST 并设置 `Content-Type: application/json`，无参数时发送 `{}`，请求体上限 1 MiB。`/eval` 默认关闭，仅在可信的本机调试环境中可通过 `FIF_DEV_ALLOW_EVAL=1` 临时启用。
 
 ## 工具清单
 
@@ -204,6 +208,12 @@ MiniMax 合成是非确定性的，逐字节比对不适用；脚本用梅尔频
 | MiniMax API Key | 用克隆音色时必需 | `engine: minimax`；走 HTTP，不需要 Python |
 | Python 3 + `edge-tts` | 可选 | `engine: edge` 时用；`python -m pip install --user edge-tts`，缺失时自动回退 Windows SAPI |
 | ffmpeg | **不需要** | 音频解码在浏览器里用 `decodeAudioData` 完成 |
+
+## 本地验证
+
+在源码目录执行 `npm ci` 后运行 `npm test`。测试使用临时 profile、模拟接口和本机回环地址，不访问 FiF，不调用付费 TTS。单独检查插件加载可运行 `npm run check`。
+
+可选的 `npm run test:browser` 使用无头 Chromium 和本地拦截的测试页面，检查登录页与浏览器生命周期。使用本机浏览器时设置 `CHROMIUM_PATH` 为其可执行文件路径，否则需要安装 Playwright 的 Chromium 内核。
 
 ## 打包与发行
 

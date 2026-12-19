@@ -26,7 +26,9 @@
   "files": [
     "index.js",
     "lib/",
-    "scripts/",
+    "scripts/*.mjs",
+    "scripts/*.ps1",
+    "scripts/*.example.json",
     "cordis.patch.yml",
     "icon.svg",
     "README.md",
@@ -37,8 +39,10 @@
   },
   "scripts": {
     "check": "node test/plugin-load.mjs",
+    "test:browser": "node test/browser-smoke.mjs",
     "test:mic": "node test/mic-test.mjs",
-    "dev": "node test/serve.mjs"
+    "dev": "node test/serve.mjs",
+    "test": "node --test test/install.test.mjs test/runner.test.mjs test/session.test.mjs test/dev-http.test.mjs && npm run check"
   },
   "dependencies": {
     "playwright-core": "^1.56.0"

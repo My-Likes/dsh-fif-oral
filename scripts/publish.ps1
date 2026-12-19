@@ -37,10 +37,13 @@ try {
 
   # 3) 隐私检查：确认打包内容里没有 data / 登录态
   Write-Host "`n--- 打包内容 ---"
-  $packOut = & npm pack --dry-run 2>&1 | Out-String
-  $files = ($packOut -split "`r?`n") | Where-Object { $_ -match '^npm notice \d' }
-  $files | ForEach-Object { Write-Host ($_ -replace '^npm notice ', '  ') }
-  $bad = $files | Where-Object { $_ -match 'data/|profile|answers\.json|node_modules|\.tgz|test/' }
+  $packOut = & npm pack --dry-run --json | Out-String
+  if ($LASTEXITCODE -ne 0) { throw "npm pack 预检失败" }
+  $pack = $packOut | ConvertFrom-Json -ErrorAction Stop
+  $files = @($pack.files | ForEach-Object { $_.path })
+  if ($files -notcontains "index.js") { throw "无法验证打包文件清单" }
+  $files | ForEach-Object { Write-Host "  $_" }
+  $bad = $files | Where-Object { $_ -match '(^|/)(data|profile|node_modules|test)/|answers\.json|\.tgz$|minimax-key\.txt|task.*-pause-scripts\.json' }
   if ($bad) {
     Write-Host "`n包里有不该发布的内容：" -ForegroundColor Red
     $bad | ForEach-Object { Write-Host "  $_" }
@@ -56,7 +59,7 @@ try {
   # 4) 发布
   $npmArgs = @("publish", "--access", "public")
   if ($Otp) { $npmArgs += @("--otp", $Otp) }
-  Write-Host "`n执行 npm $($npmArgs -join ' ') ..." -ForegroundColor Cyan
+  Write-Host "`n执行 npm publish --access public ..." -ForegroundColor Cyan
   $out = (& npm @npmArgs 2>&1 | Out-String)
   $ok = $LASTEXITCODE -eq 0
   Write-Host $out
