@@ -1,7 +1,7 @@
 {
   "name": "dsh-fif-oral",
-  "version": "1.0.0",
-  "description": "DSH 插件：自动完成 FiF 口语训练系统（fifedu.com）的 AI 任务——听力按接口答案一次填对，朗读用 TTS 注入麦克风逐句提交。",
+  "version": "1.1.0",
+  "description": "DSH 插件：自动完成 FiF 口语训练系统（fifedu.com）的 AI 任务——听力按接口答案一次填对，朗读用 TTS 注入麦克风逐句提交（支持 MiniMax 克隆音色）。",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -10,6 +10,8 @@
     "fif",
     "口语",
     "tts",
+    "minimax",
+    "voice-clone",
     "playwright"
   ],
   "license": "MIT",

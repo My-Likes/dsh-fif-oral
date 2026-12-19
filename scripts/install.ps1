@@ -1,4 +1,4 @@
-﻿# 把 dsh-fif-oral 挂进 DSH profile。
+# 把 dsh-fif-oral 挂进 DSH profile。
 # 不跑 pnpm install：DSH 运行时占用 profile/node_modules，pnpm 会因文件锁失败。
 # 做法是 node_modules junction + profile 的 cordis.patch.yml 插入一条带标记的 patch。
 #
@@ -56,7 +56,6 @@ if (Test-Path $linkPath) {
 
 # 2) cordis.patch.yml 标记块（幂等）
 if (-not (Test-Path $patchPath)) { throw "找不到 $patchPath" }
-$raw = [System.IO.File]::ReadAllText($patchPath, [System.Text.Encoding]::UTF8)
 $lines = [System.IO.File]::ReadAllLines($patchPath, [System.Text.Encoding]::UTF8)
 $cleaned = Remove-MarkedBlock $lines
 
@@ -74,14 +73,19 @@ $beginMark
           voice: en-US-AriaNeural
         targetScore: 60
 $endMark
+
+# fif-oral 开关：停用改 true，启用改 false。profile 的 patchReload=live 时保存即热生效。
+- id: fif-oral
+  disabled: false
+# <<< dsh-fif-oral
 "@
 
 # 首次改动前备份
 $bak = "$patchPath.bak-fif-oral"
 if (-not (Test-Path $bak)) { Copy-Item $patchPath $bak -Force; Write-Host "已备份 cordis.patch.yml" }
 
-$body = ($cleaned -join "`n").TrimEnd() + "`n`n" + $block.Replace("`r`n", "`n") + "`n"
+$body = ($cleaned -join "`n").TrimEnd() + "`n`n" + $block.Replace("`r`n", "`n")
 [System.IO.File]::WriteAllText($patchPath, $body, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "已写入 cordis.patch.yml 插件条目"
+Write-Host "已写入 cordis.patch.yml 插件条目（含启停开关）"
 
-Write-Host "`n安装完成。重启 DSH 后在对话里说 fif_doctor 检查依赖。" -ForegroundColor Green
+Write-Host "`n安装完成。重启 DSH 后在对话里说 fif_doctor 检查依赖；日常启停用 node scripts/toggle.mjs on|off。" -ForegroundColor Green

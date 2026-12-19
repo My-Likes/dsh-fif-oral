@@ -27,6 +27,18 @@
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzBiMjc0MCIvPgogIDxwYXRoIGQ9Ik0yMCAyMmExMCAxMCAwIDAgMSAxMC0xMGg0YTEwIDEwIDAgMCAxIDEwIDEwdjEwYTEyIDEyIDAgMCAxLTI0IDB6IiBmaWxsPSIjNGRhM2ZmIi8+CiAgPHJlY3QgeD0iMzAiIHk9IjMwIiB3aWR0aD0iNCIgaGVpZ2h0PSIxMiIgcng9IjIiIGZpbGw9IiMwYjI3NDAiLz4KICA8cGF0aCBkPSJNMjQgNDJhOCA4IDAgMCAwIDE2IDAiIHN0cm9rZT0iIzllZDBmZiIgc3Ryb2tlLXdpZHRoPSIzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSI0OSIgY3k9IjE4IiByPSI1IiBmaWxsPSIjZmZiODRkIi8+CiAgPHBhdGggZD0iTTQ3IDE4aDRNNDkgMTZ2NCIgc3Ryb2tlPSIjMGIyNzQwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPg==",
       "versions": [
         {
+          "version": "1.1.0",
+          "publishTimestamp": 1797694576,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Piggywu981/dsh-fif-oral",
+            "commit": "PENDING"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.1"
+          }
+        },
+        {
           "version": "1.0.0",
           "publishTimestamp": 1794970155,
           "source": {

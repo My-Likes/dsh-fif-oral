@@ -18,8 +18,13 @@ const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '
 const pluginRoot = root.replace(/[\\/]+$/, '')
 const config = resolveConfig(
   {
-    browser: { channel: 'chrome', headless: false, profileDir: `${pluginRoot}/data/profile` },
-    tts: { engine: 'edge', voice: 'en-US-AriaNeural' },
+    browser: { channel: 'msedge', headless: false, profileDir: process.env.FIF_PROFILE_DIR || `${pluginRoot}/data/profile` },
+    tts: {
+      engine: process.env.FIF_TTS_ENGINE || 'edge',
+      voice: process.env.FIF_TTS_VOICE || 'en-US-AriaNeural',
+      minimaxApiKey: process.env.MINIMAX_API_KEY || '',
+      minimaxModel: process.env.MINIMAX_MODEL || 'speech-02-hd',
+    },
   },
   pluginRoot,
 )
@@ -64,6 +69,28 @@ const routes = {
     const p = await ctx.newPage()
     await p.goto(page === 'h5' ? H5_URL : LOGIN_URL, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     return { ok: true, pages: ctx.pages().map((x) => x.url().slice(0, 140)) }
+  },
+  async '/enter'() {
+    const ctx = await browser.ensureContext()
+    const home = ctx.pages().find((p) => !p.isClosed() && /home\.html|iplat\/html/.test(p.url())) || (await browser.ensureH5Page())
+    if (!/home\.html|iplat\/html/.test(home.url())) {
+      await home.goto('https://www.fifedu.com/iplat/html/home/home.html', { waitUntil: 'domcontentloaded', timeout: 90_000 })
+    }
+    let clicked = false
+    try {
+      const popupPromise = home.waitForEvent('popup', { timeout: 15_000 }).catch(() => null)
+      await home.getByText('FiF口语训练系统', { exact: true }).first().click({ timeout: 8000 })
+      clicked = true
+      const popup = await popupPromise
+      const target = popup || (await browser.ensureH5Page())
+      await target.waitForLoadState('domcontentloaded').catch(() => {})
+      await target.waitForTimeout(2500)
+      if (popup) await popup.close().catch(() => {})
+    } catch (err) {
+      log.warn(`点击应用入口失败：${describeError(err)}`)
+    }
+    const auth = await browser.readAuth().catch((err) => ({ token: '', error: describeError(err) }))
+    return { ok: Boolean(auth.token), clicked, hasToken: Boolean(auth.token) }
   },
   async '/tasks'() {
     const { user, tasks } = await fif.taskList(1, 1)
@@ -141,7 +168,7 @@ const routes = {
       mime: one.items[0]?.mime,
     }
   },
-  async '/solve'({ taskId, unitId, levelId, voice }) {
+  async '/solve'({ taskId, unitId, levelId, voice, segments }) {
     const { user, tasks } = await fif.taskList(1, 1)
     const task = tasks.find((t) => String(t.id) === String(taskId) || String(t.taskId) === String(taskId)) || tasks[0]
     if (!task) throw new Error('没有可用的任务')
@@ -151,11 +178,19 @@ const routes = {
     const level = (info.levelList || []).find((l) => String(l.levelId) === String(levelId))
     if (!level) throw new Error(`单元里没有关卡 ${levelId}`)
     const detail = await fif.describeLevel(level)
+    // 允许调用方传入自定义朗读文本（如带 <#秒#> 停顿标记的稿子），段数须与原题一致
+    let useSegments = detail.segments
+    if (Array.isArray(segments) && segments.length) {
+      if (detail.kind === 'reading' && segments.length !== detail.segments.length) {
+        throw new Error(`自定义文本段数 ${segments.length} 与关卡段数 ${detail.segments.length} 不一致`)
+      }
+      useSegments = segments
+    }
     const started = Date.now()
     const result =
       detail.kind === 'listening'
-        ? await listening.solve({ task, unit, user, level, qcontent: detail.qcontent, options: { voice } })
-        : await reading.solve({ task, unit, user, level, segments: detail.segments, options: { voice } })
+        ? await listening.solve({ task, unit, user, level, qcontent: detail.qcontent, options: { voice, keepPage: true } })
+        : await reading.solve({ task, unit, user, level, segments: useSegments, options: { voice } })
     return { kind: detail.kind, levelName: level.levelName, elapsedMs: Date.now() - started, result }
   },
   async '/pages'() {

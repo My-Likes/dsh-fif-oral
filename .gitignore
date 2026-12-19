@@ -2,5 +2,14 @@ node_modules/
 data/
 tmp/
 _ref/
-*.tgz
+
+# 运行时产物与隐私文件：登录 cookie、合成音频、缓存，绝不入库
 *.log
+*.mp3
+*.wav
+*.tgz
+minimax-key.txt
+voice-verify/
+
+# 个人任务稿（含平台任务 ID），示例见 scripts/pause-scripts.example.json
+task*-pause-scripts.json

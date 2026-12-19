@@ -1,15 +1,15 @@
 # dsh-fif-oral
 
-DeepSeek Harness 插件：自动完成 **FiF 口语训练系统**（fifedu.com）的 **AI 任务**。
+DeepSeek Harness 插件：自动完成 **FiF 口语训练系统**（fifedu.com）的 **AI 任务**——听力按接口答案回填提交，朗读用 TTS 注入麦克风逐句录音提交。
 
-一个课程通常由 3 个听力关卡 + 3 个朗读关卡组成（本仓库实测课程：`Section A/B/C` + `Section A/B/C Review`）。插件对两类关卡分别处理：
+## 功能
 
 | 关卡类型 | 做法 |
 | --- | --- |
-| 听力（Section A/B/C） | `getLevelInfo` 接口直接返回 `right_answer`，按题点选 `.van-radio` 后点右上「完成」，一次提交拿满分；答案写入 `data/answers.json` 可复用 |
-| 朗读（\* Review） | edge-tts 逐句合成 WAV → 注入 `getUserMedia` 冒充麦克风 → 每轮录音自动播放一句 → 点「结束录音」→ 平台 AI 评分 |
+| 听力（热身训练 / 视听学习） | `getLevelInfo` 接口自带 `right_answer`，按题填涂后一次提交。支持**单选、判断（TRUE/FALSE）、多选、填空、匹配**五类题型；答案缓存到 `answers.json` 可复用 |
+| 朗读（边听边读 / 小试牛刀 / 你问我答 / 热词解析 / 报告语录等） | TTS 逐段合成 → 注入 `getUserMedia` 冒充麦克风 → 每轮录音自动播放 → 点「结束录音」→ 平台 AI 评分 |
 
-同目录下的 `test/serve.mjs` 提供一个本地调试服务器（同一套 lib），可在不重启 DSH 的情况下交互式驱动。
+`fif_run` **默认只做听力**（`mode=listening`），朗读关卡直接跳过；`mode=all` 或 `mode=reading` 才会用 TTS。
 
 ## 它怎么绕开"要真实麦克风"
 
@@ -17,85 +17,111 @@ DeepSeek Harness 插件：自动完成 **FiF 口语训练系统**（fifedu.com�
 
 1. 浏览器启动时 `addInitScript` 注入脚本（`lib/mic-inject.js`）；
 2. 脚本覆盖 `navigator.mediaDevices.getUserMedia`，返回一个 `MediaStreamAudioDestinationNode` 造出来的合法 `MediaStream`；
-3. 插件把 TTS 合成好的 WAV 用 `AudioContext.decodeAudioData` 解码后推进队列，网页每调用一次 `getUserMedia`（即每轮录音）就播一条；
+3. 插件把 TTS 合成好的音频用 `AudioContext.decodeAudioData` 解码后推进队列，网页每调用一次 `getUserMedia`（即每轮录音）就播一条；
 4. 轨道里混了 -64 dBFS 白噪，避免前端把"完全静音"判成没有输入。
 
-FiF 朗读关卡是**逐句录音**：点「开始挑战」后自动开始第 1 句，之后每点一次「结束录音」提交当前句并自动开始下一句。所以实现上是先把 N 句全部入队，每轮 `getUserMedia` 消费一条。
+逐句朗读（边听边读）是每轮 `getUserMedia` 消费一条；单轮问答（你问我答 / 小试牛刀）把多段文本打包成一次播放。
 
-## 实测结果（2026-11，真实账号）
+## 实测结果（2026-12，真实账号，10 个任务）
 
-课程 `四六级听力,2025年12月六级真题1`（任务「六级听力7」）：
+| 关卡 | 结果 |
+| --- | --- |
+| 听力（20 关） | 全部 100 |
+| 整段朗读（边听边读 / 关键表述 / 重要概念 / 报告语录） | 92–100 |
+| 问答（小试牛刀 / 你问我答） | 66–100，取决于稿件长度与作答时限 |
 
-| 关卡 | 类型 | 结果 |
-| --- | --- | --- |
-| Section A | 听力 8 题 | 100 / 100 |
-| Section B | 听力 7 题 | 100 / 100 |
-| Section C | 听力 10 题 | 100 / 100 |
-| Section A Review | 朗读 8 句 | 98 分（发音 98 / 流利度 99 / 完整度 100） |
-| Section B Review | 朗读 7 句 | 98 分 |
-| Section C Review | 朗读 10 句 | 98 分 |
+10 个任务、20 个单元完成度全部 **100%**。
 
-任务完成度回到 **100%**。
+## 安装
 
-## 安装到 DSH
+需要 Node 20+ 和 Chrome / Edge（二选一）。
 
 ```powershell
-# 建 node_modules junction + 往 profile 的 cordis.patch.yml 写一条带标记的 patch
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
+git clone https://github.com/Piggywu981/dsh-fif-oral
+cd dsh-fif-oral
+npm install --omit=dev
 
-# 卸载（删 junction + 移除 patch 块）
+# 默认装进 <DSH_HOME>\profiles\desktop；用别的 profile 加 -ProfileRoot
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -ProfileRoot "$env:USERPROFILE\.dsh\profiles\web"
+
+# 卸载
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Uninstall
-
-# 重启 DSH 后生效
 ```
+
+装完重启 DSH，对话里出现 `fif_*` 工具即生效。
 
 **为什么不用 pnpm install**：DSH 运行时占着 `profile/node_modules`，`pnpm install` 会卡在
 `ERR_PNPM_PACKAGE_MANAGER_REMOVE_MODULES_DIR`（拒绝访问）。插件自己的依赖（`playwright-core`）
 在本仓库 `node_modules` 里，junction 之后 Node 从插件目录向上解析即可，不需要动 profile 的依赖树。
 
-脚本做的事：
+`install.ps1` 做的事：
 
-1. 在 `<DSH_HOME>\profiles\desktop\node_modules\dsh-fif-oral` 建 junction 指向本仓库；
-2. 在 `<DSH_HOME>\profiles\desktop\cordis.patch.yml` 末尾写入
-   `# >>> dsh-fif-oral … # <<< dsh-fif-oral` 包住的 insert 条目（幂等，重复执行不会叠加）；
+1. 在 `<DSH_HOME>\profiles\<name>\node_modules\dsh-fif-oral` 建 junction 指向本仓库；
+2. 在 profile 的 `cordis.patch.yml` 末尾写入带标记的插件条目和启停开关（幂等，重复执行不会叠加）；
 3. 首次修改前备份成 `cordis.patch.yml.bak-fif-oral`。
 
-## 首次使用
+### 启停
+
+插件是手工挂载的（junction + patch），**不会出现在 DSH 的插件管理列表里**，这是正常的。日常启停用开关脚本，**热生效，不用重启 DSH**：
+
+```powershell
+node scripts/toggle.mjs off   # 停用：fif_* 工具消失，浏览器随之关闭
+node scripts/toggle.mjs on    # 启用：fif_* 工具回来，配置原样保留
+node scripts/toggle.mjs       # 查看状态
+```
+
+非 `web` profile 或自定义 `DSH_HOME` 时用环境变量 `DSH_PROFILE`、`DSH_HOME` 指定。
+
+## 使用
 
 ```
-fif_open            # 弹出浏览器，手动登录一次（cookie 存进 data/profile）
+fif_open            # 弹出浏览器，手动登录一次（cookie 存进 dataDir/profile）
+fif_enter           # 登录后点一次「FiF口语训练系统」入口，把 token 写进 localStorage
 fif_status          # 确认 hasToken=true
 fif_tasks           # 列出进行中的 AI 任务
 fif_task {taskId}   # 看单元/关卡/题型/当前分数
-fif_run             # 后台跑：听力取答案回填 + 朗读 TTS 提交
+fif_run             # 后台跑听力（朗读关卡跳过）
 fif_status          # 轮询进度
+fif_close           # 关浏览器，释放 profile 锁
 ```
 
-也可以直接命令行跑（不经过 DSH）：
+`fif_run` 的 `mode`：`listening`（默认）只做听力；`reading` 只做朗读；`all` 两类都做。`taskId` 省略则跑所有进行中任务。
+
+### 自定义朗读稿（停顿标记）
+
+朗读稿里可以插 `<#秒数#>` 控制停顿，交给 TTS 引擎解释：
+
+- 句内短停 `<#0.25#>`，转折或换气 `<#0.45#>`，较长意群之间 `<#0.60#>`；短句直接读完
+- 指定时长的逗号用停顿标记**替换**，避免停顿叠加
+- 年份、人名、常见词组尽量连读；长句在完整意群结束后再停
+
+格式见 `scripts/pause-scripts.example.json`。写好后用调试服务器批量执行：
 
 ```powershell
+$env:FIF_PROFILE_DIR = "$env:USERPROFILE\.dsh\fif-oral\profile"   # 复用已登录的 profile
+$env:FIF_TTS_ENGINE = 'minimax'; $env:FIF_TTS_VOICE = '<voice_id>'; $env:MINIMAX_API_KEY = 'sk-...'
 node test/serve.mjs                       # http://127.0.0.1:8901
-# 另开一个窗口：
-curl.exe -X POST http://127.0.0.1:8901/open   -H "Content-Type: application/json" -d '{"page":"login"}'
-curl.exe -X POST http://127.0.0.1:8901/tasks
-curl.exe -X POST http://127.0.0.1:8901/solve  -H "Content-Type: application/json" -d '{\"taskId\":\"...\",\"unitId\":\"...\",\"levelId\":\"...\"}'
+node scripts/run-task.mjs my-scripts.json # 另开窗口
 ```
+
+`test/serve.mjs` 与插件共用同一套 lib，可在不重启 DSH 的情况下交互式驱动（`/status` `/enter` `/tasks` `/task` `/level` `/solve` `/probe` `/close` 等）。
 
 ## 工具清单
 
 | 工具 | 作用 |
 | --- | --- |
-| `fif_status` | 浏览器/登录态/后台进度/最近日志 |
+| `fif_status` | 浏览器 / 登录态 / 后台进度 / 最近日志 |
 | `fif_open` | 启动持久化浏览器（首次手动登录） |
+| `fif_enter` | 平台首页点「FiF口语训练系统」入口，刷新 token |
 | `fif_login` | 账号密码自动登录并抓 token |
 | `fif_tasks` | 进行中的 AI 任务列表 |
 | `fif_task` | 任务结构：单元 → 关卡（题型、分数、朗读段数） |
-| `fif_probe` | 打开关卡页 dump 真实 DOM/接口内容（改版排查用） |
-| `fif_run` | 后台执行：`mode=all\|listening\|reading` |
+| `fif_probe` | 打开关卡页 dump 真实 DOM / 接口内容（改版排查用） |
+| `fif_run` | 后台执行：`mode=listening\|reading\|all`，默认 listening |
 | `fif_stop` | 停止后台任务 |
 | `fif_log` | 查看运行日志 |
-| `fif_voices` | 列出 edge-tts 英文音色 |
-| `fif_doctor` | 体检：浏览器内核、Python + edge-tts、音色、登录态 |
+| `fif_voices` | 当前音色；edge 引擎时列出英文音色 |
+| `fif_doctor` | 体检：浏览器内核、TTS 引擎、音色、登录态 |
 | `fif_close` | 关闭浏览器、释放麦克风与 profile 锁 |
 
 ## 配置
@@ -111,14 +137,39 @@ curl.exe -X POST http://127.0.0.1:8901/solve  -H "Content-Type: application/json
       headless: false        # 建议 false：首次登录要看窗口
       profileDir: ""         # 默认 <dataDir>/profile
     tts:
-      engine: edge           # edge | sapi（离线兜底）
+      engine: edge           # edge | minimax | sapi（离线兜底）
       voice: en-US-AriaNeural
-      rate: "+0%"
-      pythonPath: python     # 也可以是 ["python","python3","py"] 依次探测
+      rate: "+0%"            # minimax 引擎按百分比换算成 speed
+      pythonPath: python     # edge 引擎用；也可以是 ["python","python3","py"] 依次探测
+      # minimax 引擎专用
+      minimaxApiKey: ""      # 或环境变量 MINIMAX_API_KEY
+      minimaxModel: speech-02-hd
+      minimaxBaseUrl: https://api.minimaxi.com
+      minimaxGroupId: ""     # 部分账号需要
     dataDir: ""              # 默认 ~/.dsh/fif-oral
     targetScore: 60          # 关卡分数 ≥ 它则跳过
     maxLevels: 0             # 0 = 不限制
 ```
+
+### 用自己的克隆音色
+
+1. 录一段 10 秒 ~ 5 分钟的英文（mp3 / m4a / wav，≤20MB，安静环境、正常语速）；
+2. 克隆：
+
+   ```powershell
+   $env:MINIMAX_API_KEY = 'sk-...'
+   node scripts/minimax-clone.mjs 我的录音.mp3            # 第二个参数可自定义 voice_id
+   ```
+
+3. 把返回的 `voice_id` 填进 `tts.voice`，`engine` 改 `minimax`，重启 DSH。
+
+`fif_doctor` 会实际合成一句做探测。想确认某段音频到底是不是这个音色：
+
+```powershell
+node scripts/verify-voice.mjs 某段.mp3 <voice_id> English_expressive_narrator "这段音频朗读的原文"
+```
+
+MiniMax 合成是非确定性的，逐字节比对不适用；脚本用梅尔频谱指纹比对，待测音频应与目标音色的相似度明显高于对照音色。
 
 ## 接口（逆向所得）
 
@@ -134,13 +185,14 @@ curl.exe -X POST http://127.0.0.1:8901/solve  -H "Content-Type: application/json
 鉴权头：`Authorization: Bearer <localStorage.Authorization>` + `source: <localStorage.source>`。
 
 听力答案位置：`data.content.moshi[name=挑战].question.qcontent.item[].questions[].right_answer`
-（选项在同级 `answer[0].choise_list[].choise_name / title`）。
+（选项在同级 `answer[0].choise_list[].choise_name / title`；填空题多个备选答案用 `;` 分隔，取第一个）。
+朗读文本：`title` 是英文原文；中译英 / 问答类题目的英文参考在 `text` / `title_cn` 字段。
 
-## 页面结构要点（2026-11 快照）
+## 页面结构要点（2026-12 快照）
 
 - 关卡容器：`student-h5/#/pages/webView/testWebView/testWebView?...&gId=<levelId>`
-- 听力题：`listen/index.html` frame，每題 `.ti_container`，选项 `.van-radio`（`<em>A</em>` 是题号），提交按钮 `#topWrap .top_control a`（文案「完成」），提交后跳 `listen/report.html`
-- 朗读题：`assessment/#/dekaronData/dekaronMain` frame，`.el-tabs__item`「挑战」→ `button`「开始挑战」→ 逐句 `button.taste-button`「结束录音」，完成后跳 `dubbingScene` 成绩单
+- 听力题：`listen/index.html` frame，每题 `.ti_container`；单选 `.van-radio`（`<em>A</em>` 是题号，判断题无 em、文本为 TRUE/FALSE），多选 `.van-checkbox`，填空 `span.contentInput` + 底部 `#fillInput`，匹配 `div[id^=contentInput_]` + `#footBox`；提交按钮 `#topWrap .top_control a`，提交后跳 `listen/report.html`
+- 朗读题：`assessment/#/dekaronData/dekaronMain` frame，`.el-tabs__item`「挑战」→ `button`「开始挑战」→ `button.taste-button`「结束录音」，完成后跳 `dubbingScene` 成绩单。练习 / 挑战两个 tab 有同名隐藏按钮，点击时要选可见的那个。
 
 ## 依赖
 
@@ -149,57 +201,44 @@ curl.exe -X POST http://127.0.0.1:8901/solve  -H "Content-Type: application/json
 | Node 20+ | 必需 | DSH 自带运行时即可 |
 | `playwright-core` | 必需 | npm 依赖，安装时自动拉取 |
 | Chrome / Edge | 必需（二选一） | 默认 `channel: auto`，按 chrome → msedge → 内置 chromium 顺序探测 |
-| Python 3 + `edge-tts` | 推荐 | `python -m pip install --user edge-tts`；缺失时自动回退 Windows SAPI |
+| MiniMax API Key | 用克隆音色时必需 | `engine: minimax`；走 HTTP，不需要 Python |
+| Python 3 + `edge-tts` | 可选 | `engine: edge` 时用；`python -m pip install --user edge-tts`，缺失时自动回退 Windows SAPI |
 | ffmpeg | **不需要** | 音频解码在浏览器里用 `decodeAudioData` 完成 |
-
-`fif_doctor` 会一次性体检这几项。
 
 ## 打包与发行
 
-插件是标准的 DSH bundle 包（`package.json` → `dsh.bundle.patch` → `cordis.patch.yml`），三种装法都验证过：
+插件是标准的 DSH bundle 包（`package.json` → `dsh.bundle.patch` → `cordis.patch.yml`）：
 
 ```powershell
 # A. 从本地目录（开发）
-dsh plugin --profile desktop add link:D:\Github\FiF-TTS
-# 或直接跑本仓库的脚本（会顺带把 id 加进 dsh.profile.bundles）
-pwsh -File .\scripts\install.ps1
+dsh plugin --profile desktop add link:D:\path\to\dsh-fif-oral
 
 # B. 从 tarball（离线分发）
-npm pack                                     # → dsh-fif-oral-1.0.0.tgz
-dsh plugin --profile desktop add file:D:\path\to\dsh-fif-oral-1.0.0.tgz
+npm pack                                     # → dsh-fif-oral-1.1.0.tgz
+dsh plugin --profile desktop add file:D:\path\to\dsh-fif-oral-1.1.0.tgz
 
 # C. 从 npm / git（公开发行）
-npm publish                                  # 需要你自己的 npm 账号
 dsh plugin --profile desktop add dsh-fif-oral
 dsh plugin --profile desktop add github:PiggyWu981/dsh-fif-oral
 ```
 
-装完重启 DSH，对话里出现 `fif_*` 工具即生效。
-
 ### 发布到 npm
 
 ```powershell
-npm login                                          # 只需一次
+npm login
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish.ps1 -DryRun   # 预检
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish.ps1           # 发布
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish.ps1 -Tag      # 发布并打 git tag
 ```
 
-`publish.ps1` 会先校验：npm 是否登录、这个版本号是否已被占用、`npm pack` 内容里有没有混进
+`publish.ps1` 会先校验：npm 是否登录、版本号是否已被占用、`npm pack` 内容里有没有混进
 `data/`（**含登录 cookie，绝不能发布**）、`node_modules/`、`test/`。任何一项不过直接退出。
 
 ### 进插件市场
 
-DSH 支持多个插件索引源（`plugin-market` 的 `indexes`）。把 `scripts/market-index.example.json` 里的 `repository` / `commit` / `publishTimestamp` 改成真实值，放到任意静态托管（GitHub Pages 即可）作为 `index.json`，然后在 DSH 设置里把这个 URL 加进索引列表。
-
-### 打包内容
-
-`npm pack` 产出 18 个文件 / 约 28 kB（只有 `index.js`、`lib/`、`cordis.patch.yml`、`icon.svg`、`scripts/`、文档），`data/`、`test/`、`node_modules/` 不会进包。运行时数据默认写 `~/.dsh/fif-oral/`（可用 `dataDir` 改），不会污染 `node_modules`。
-
+把 `scripts/market-index.example.json` 里的 `repository` / `commit` / `publishTimestamp` 改成真实值，放到任意静态托管（GitHub Pages 即可）作为 `index.json`，然后在 DSH 设置里把这个 URL 加进索引列表。
 
 ## 已知限制
 
-- 朗读分数量级取决于 TTS 音色与语速；实测 Aria 稳定 97–99，想要更高分可换 `en-US-AndrewNeural` / `en-US-JennyNeural` 并微调 `rate`。
+- 问答类关卡有约 30–40 秒作答时限，长稿读不完会拉低语义分；朗读按正常语速提交，不做提速。
 - 平台改版会破坏选择器；`fif_probe` 用来重新抓结构。
-- 挑战是有时限的（每句约 179 秒、约 3 分钟总时长），脚本按播放时长等待，句子特别长时需要调 `answerWaitMs`。
-- 插件只处理 AI 任务里的听力与朗读；问答/角色扮演等题型未覆盖。
+- 插件只处理听力与朗读；角色扮演等题型未覆盖。

@@ -1,0 +1,14 @@
+{
+  "_comment": "run-task.mjs 的输入格式。复制后填入 taskId（来自 fif_tasks）和每关 unitId/levelId（来自 fif_task），segments 为加好停顿标记的朗读稿。停顿规则：句内短停 <#0.25#>，转折/换气 <#0.45#>，较长意群之间 <#0.60#>；指定时长的逗号用停顿标记替换，避免叠加。",
+  "taskId": "任务ID",
+  "levels": [
+    {
+      "name": "边听边读",
+      "unitId": "单元ID",
+      "levelId": "关卡ID",
+      "segments": [
+        "Fourteen years later <#0.25#> the Forbidden City was first officially occupied by the court."
+      ]
+    }
+  ]
+}
