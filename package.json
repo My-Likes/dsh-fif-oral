@@ -42,7 +42,7 @@
     "test:browser": "node test/browser-smoke.mjs",
     "test:mic": "node test/mic-test.mjs",
     "dev": "node test/serve.mjs",
-    "test": "node --test test/install.test.mjs test/runner.test.mjs test/session.test.mjs test/dev-http.test.mjs && npm run check"
+    "test": "node --test test/install.test.mjs test/runner.test.mjs test/session.test.mjs test/dev-http.test.mjs test/output.test.mjs test/tts-cache.test.mjs && npm run check"
   },
   "dependencies": {
     "playwright-core": "^1.56.0"

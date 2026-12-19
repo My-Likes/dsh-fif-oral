@@ -67,3 +67,16 @@ test('读取关卡时请求停止，不再进入执行阶段', async () => {
   assert.equal(runner.status().current, null)
   assert.deepEqual(calls, ['task 1', 'unit 3'])
 })
+
+test('等待超时不取消任务，未超时则在完成时立即返回', async () => {
+  let finish
+  const taskList = new Promise(resolve => { finish = resolve })
+  const { runner } = setup([], { taskList: () => taskList })
+  runner.start()
+  await runner.wait(5)
+  assert.equal(runner.status().running, true)
+  const completed = runner.wait(30_000)
+  finish({ tasks: [{ id: 1 }] })
+  await completed
+  assert.equal(runner.status().phase, 'done')
+})

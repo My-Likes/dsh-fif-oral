@@ -81,13 +81,26 @@ fif_status          # 确认 auth.ok=true，表示用户接口验证成功
 fif_tasks           # 列出进行中的 AI 任务
 fif_task {taskId}   # 看单元/关卡/题型/当前分数
 fif_run             # 后台跑听力（朗读关卡跳过）
-fif_status          # 轮询进度
+fif_status {"progressOnly":true,"waitSeconds":15}  # 只查本地进度，最多等 15 秒
 fif_close           # 关浏览器，释放 profile 锁
 ```
 
 `fif_run` 的 `mode`：`listening`（默认）只做听力；`reading` 只做朗读；`all` 两类都做。`taskId` 省略则跑所有进行中任务。
 
 `fif_status` 中的 `auth.hasToken` 仅表示本地存有令牌。若 `auth.ok` 为 false，请查看 `auth.error`，检查网络或重新登录。后台进度中的 `done`、`failed` 和 `skipped` 分别统计完成、失败和跳过的关卡，`results` 只保留最近 40 条。达到目标分或题型不匹配的关卡不占用 `maxLevels`。有失败关卡时最终阶段为 `failed`，主动停止时为 `stopped`。
+
+### 减少发给模型的 token
+
+默认精简工具显示给模型的 JSON。直接调用工具 `execute()` 仍返回原有的结构化数据。需要详情时，单次传入 `{"full":true}`，或者在插件配置中设置 `compactOutput: false`。单次参数优先。
+
+| 场景 | 调用方式与返回内容 |
+| --- | --- |
+| 只查进度 | `fif_status {"progressOnly":true,"waitSeconds":15}` 不访问浏览器和登录接口。任务结束会提前返回。省略 `waitSeconds` 则立即返回，上限 30 秒，超时不会停止任务 |
+| 检查登录和排障 | `fif_status` 仍验证登录，默认显示最近 3 条日志和 3 条关卡摘要，并保留最近 40 条结果中最后一次失败的摘要。传 `full: true` 查看最多 20 条日志和 40 条结果。更多日志可用 `fif_log` |
+| 任务列表与详情 | `fif_tasks` 默认省略重复的 `raw`，`fif_task` 默认省略 `preview`。两者均可传 `full: true` 查看 |
+| 启停与探针 | `fif_run` 和 `fif_stop` 的状态使用相同的关卡摘要。`fif_probe` 的两份快照相同时只显示 `before` 和 `afterSameAsBefore: true`。三者均支持 `full: true` |
+
+模型端文本仍有 60,000 字符上限。超出时会返回含 `truncated: true`、`totalChars` 和文本预览的有效 JSON。实际 token 消耗取决于模型、任务内容和调用次数。
 
 ### 自定义朗读稿（停顿标记）
 
@@ -153,6 +166,7 @@ node scripts/run-task.mjs my-scripts.json # 另开窗口
     dataDir: ""              # 默认 ~/.dsh/fif-oral
     targetScore: 60          # 关卡分数 ≥ 它则跳过
     maxLevels: 0             # 0 = 不限制
+    compactOutput: true      # 默认给模型显示摘要，false 显示详情
 ```
 
 ### 用自己的克隆音色
